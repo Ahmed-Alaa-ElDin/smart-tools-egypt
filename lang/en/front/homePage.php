@@ -1,6 +1,7 @@
 <?php
 
 return [
+    "Add :amount EGP more in items to place your order" => "Add :amount EGP more in items to place your order.",
     "Smart Tools Egypt" => "Smart Tools Egypt",
     "Compare" => "Compare",
     "Wishlist" => "Wishlist",

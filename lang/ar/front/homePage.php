@@ -1,6 +1,7 @@
 <?php
 
 return [
+    "Add :amount EGP more in items to place your order" => "أضف منتجات بقيمة :amount جنيه مصري إضافية لإتمام طلبك.",
     "Smart Tools Egypt" => "Smart Tools Egypt",
     "Compare" => "قارن",
     "Wishlist" => "المفضلة",

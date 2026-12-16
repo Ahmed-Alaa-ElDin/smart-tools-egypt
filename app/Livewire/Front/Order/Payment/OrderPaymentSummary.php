@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Gloudemans\Shoppingcart\Facades\Cart;
 use App\Services\Front\Payments\PaymentService;
+use App\Services\OrderService;
 use App\Services\Front\Payments\Gateways\CardGateway;
 use App\Services\Front\Payments\Gateways\InstallmentGateway;
 
@@ -229,7 +230,9 @@ class OrderPaymentSummary extends Component
             $this->address = null;
         }
 
-        return view('livewire.front.order.payment.order-payment-summary');
+        return view('livewire.front.order.payment.order-payment-summary', [
+            'minimumOrderWarning' => $this->items_total_quantities ? $this->minimumOrderWarning() : null,
+        ]);
     }
     ############# Render :: End #############
 
@@ -344,6 +347,11 @@ class OrderPaymentSummary extends Component
 
     public function submit($payment_method, $balance, $points, $points_egp)
     {
+        if ($warning = $this->minimumOrderWarning()) {
+            $this->dispatch('swalDone', text: $warning, icon: 'warning');
+            return;
+        }
+
         $this->payment_method = $payment_method;
         $this->balance = $balance;
         $this->points = $points;
@@ -728,5 +736,16 @@ class OrderPaymentSummary extends Component
             DB::rollback();
             throw $th;
         }
+    }
+
+    private function minimumOrderWarning(): ?string
+    {
+        if (config('settings.minimum_order_amount', 0) <= 0) {
+            return null;
+        }
+
+        $addressId = auth()->user()->addresses()->where('default', true)->value('id');
+
+        return (new OrderService())->minimumOrderWarning($addressId, $this->coupon_id);
     }
 }

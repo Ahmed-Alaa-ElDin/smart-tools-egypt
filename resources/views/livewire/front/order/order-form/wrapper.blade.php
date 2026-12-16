@@ -98,6 +98,7 @@
                         'balance_to_use' => $this->balance_to_use,
                         'subtotal_final' => $this->subtotal_final,
                         'is_eligible_for_shipping' => $this->is_eligible_for_shipping,
+                        'minimum_order_warning' => $this->minimum_order_warning,
                         'phone1' => $this->phone1,
                     ],
                     key('order-summary')

@@ -9,10 +9,13 @@ use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Zone;
 use App\Services\CouponService;
+use App\Services\OrderService;
 use App\Traits\Front\EnrichesCartItems;
 use Gloudemans\Shoppingcart\Facades\Cart;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -413,7 +416,7 @@ class Wrapper extends Component
             return false;
         }
 
-        $address = Address::with(['city'])->find($this->address_id);
+        $address = Auth::user()->addresses()->find($this->address_id);
         if (!$address) {
             return false;
         }
@@ -498,6 +501,16 @@ class Wrapper extends Component
         return $this->after_offers_total_points + $this->order_points;
     }
 
+    #[Computed]
+    public function minimum_order_warning(): ?string
+    {
+        if (!$this->items_total_quantities || (config('settings.minimum_order_include_shipping') && !$this->is_eligible_for_shipping)) {
+            return null;
+        }
+
+        return (new OrderService())->minimumOrderWarning($this->address_id, $this->coupon_id);
+    }
+
     public function submit()
     {
         if (!$this->is_eligible_for_shipping) {
@@ -506,13 +519,13 @@ class Wrapper extends Component
         }
 
         $this->validate([
-            'address_id' => 'required|exists:addresses,id',
+            'address_id' => ['required', Rule::exists('addresses', 'id')->where('user_id', Auth::id())],
             'phone1' => 'required',
             'payment_method_id' => 'required',
         ]);
 
         try {
-            $orderService = new \App\Services\OrderService();
+            $orderService = new OrderService();
 
             $result = $orderService->createOrder([
                 'address_id' => $this->address_id,
@@ -538,6 +551,8 @@ class Wrapper extends Component
             // Order created successfully
             Session::flash('success', __('front/homePage.Order placed successfully!'));
             return redirect()->route('front.orders.done')->with('order_id', $result['order']->id);
+        } catch (ValidationException $e) {
+            $this->dispatch('swalDone', text: $e->getMessage(), icon: 'warning');
         } catch (\Exception $e) {
             $this->dispatch('swalDone', text: $e->getMessage(), icon: 'error');
         }

@@ -52,6 +52,8 @@ class OrderSummary extends Component
     #[Reactive]
     public $is_eligible_for_shipping = false;
     #[Reactive]
+    public ?string $minimum_order_warning = null;
+    #[Reactive]
     public $phone1;
 
     public function handleCartUpdated()

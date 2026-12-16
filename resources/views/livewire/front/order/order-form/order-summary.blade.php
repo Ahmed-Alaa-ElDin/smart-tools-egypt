@@ -184,40 +184,43 @@
         </div>
 
         {{-- Actions --}}
-        @if (!request()->routeIs('front.orders.checkout'))
-            <div class="pt-4 space-y-3">
-                @if ($this->items_total_quantities > 0)
-                    <button wire:click="$parent.submit" wire:loading.attr="disabled"
-                        @if (!$this->is_eligible_for_shipping || !$this->phone1) disabled @endif
-                        class="w-full py-4 bg-primary hover:bg-primaryDark text-white font-bold rounded-2xl shadow-xl shadow-primary/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed">
-                        <span wire:loading.remove>
-                            {{ __('front/homePage.Confirm Order') }}
-                        </span>
-                        <span wire:loading class="material-icons animate-spin">sync</span>
-                        <span wire:loading.remove
-                            class="material-icons group-hover:translate-x-1 transition-transform rtl:group-hover:-translate-x-1">
-                            {{ session('locale') == 'ar' ? 'arrow_back' : 'arrow_forward' }}
-                        </span>
-                    </button>
-                    @if (!$this->is_eligible_for_shipping || !$this->phone1)
-                        <p class="text-[10px] text-red-500 font-bold text-center mt-2 animate-pulse">
-                            <span class="material-icons text-[10px] align-middle">error_outline</span>
-                            @if (!$this->is_eligible_for_shipping)
-                                {{ __('front/homePage.uneligable for shipping') }}
-                            @elseif(!$this->phone1)
-                                {{ __('front/homePage.Please select a phone number') }}
-                            @endif
-                        </p>
-                    @endif
-                @else
-                    <a href="{{ route('front.homepage') }}"
-                        class="w-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-black py-4 rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] group">
-                        <span
-                            class="material-icons group-hover:-translate-x-1 transition-transform rtl:rotate-180">arrow_back</span>
-                        <span class="uppercase tracking-widest">{{ __('front/homePage.Continue Shopping') }}</span>
-                    </a>
+        <div class="pt-4 space-y-3">
+            @if ($this->minimum_order_warning)
+                <p class="rounded bg-red-50 p-3 text-center text-sm font-bold text-red-700" role="status">
+                    {{ $this->minimum_order_warning }}
+                </p>
+            @endif
+            @if ($this->items_total_quantities > 0)
+                <button wire:click="$parent.submit" wire:loading.attr="disabled"
+                    @disabled(!$this->is_eligible_for_shipping || !$this->phone1 || $this->minimum_order_warning)
+                    class="w-full py-4 bg-primary hover:bg-primaryDark text-white font-bold rounded-2xl shadow-xl shadow-primary/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed">
+                    <span wire:loading.remove>
+                        {{ __('front/homePage.Confirm Order') }}
+                    </span>
+                    <span wire:loading class="material-icons animate-spin">sync</span>
+                    <span wire:loading.remove
+                        class="material-icons group-hover:translate-x-1 transition-transform rtl:group-hover:-translate-x-1">
+                        {{ session('locale') == 'ar' ? 'arrow_back' : 'arrow_forward' }}
+                    </span>
+                </button>
+                @if (!$this->is_eligible_for_shipping || !$this->phone1)
+                    <p class="text-[10px] text-red-500 font-bold text-center mt-2 animate-pulse">
+                        <span class="material-icons text-[10px] align-middle">error_outline</span>
+                        @if (!$this->is_eligible_for_shipping)
+                            {{ __('front/homePage.uneligable for shipping') }}
+                        @elseif(!$this->phone1)
+                            {{ __('front/homePage.Please select a phone number') }}
+                        @endif
+                    </p>
                 @endif
-            </div>
-        @endif
+            @else
+                <a href="{{ route('front.homepage') }}"
+                    class="w-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-black py-4 rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] group">
+                    <span
+                        class="material-icons group-hover:-translate-x-1 transition-transform rtl:rotate-180">arrow_back</span>
+                    <span class="uppercase tracking-widest">{{ __('front/homePage.Continue Shopping') }}</span>
+                </a>
+            @endif
+        </div>
     </div>
 </div>

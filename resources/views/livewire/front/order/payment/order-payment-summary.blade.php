@@ -324,7 +324,11 @@
     {{-- ############## Points :: End ############## --}}
 
     {{-- Payment Method Details :: Start --}}
-    @if ($payment_method == 1)
+    @if ($minimumOrderWarning)
+        <p class="rounded bg-red-50 p-3 text-center text-sm font-bold text-red-700" role="status">
+            {{ $minimumOrderWarning }}
+        </p>
+    @elseif ($payment_method == 1)
         <hr>
 
         <div class="flex gap-2 justify-around items-center p-2">

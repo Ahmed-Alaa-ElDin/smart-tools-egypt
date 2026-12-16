@@ -41,6 +41,8 @@ class GlobalSettingController  extends Controller
             'tiktok_page_name' => 'nullable|string',
             'whatsapp_group_invitation_code' => 'nullable|string',
             'allow_to_open_package_price' => 'required|numeric',
+            'minimum_order_amount' => 'required|numeric|decimal:0,2|min:0|max:99999999.99',
+            'minimum_order_include_shipping' => 'required|boolean',
         ]);
 
         // Update settings
@@ -74,6 +76,8 @@ class GlobalSettingController  extends Controller
             'tiktok_page_name' => $request->tiktok_page_name,
             'whatsapp_group_invitation_code' => $request->whatsapp_group_invitation_code,
             'allow_to_open_package_price' => $request->allow_to_open_package_price,
+            'minimum_order_amount' => $request->minimum_order_amount,
+            'minimum_order_include_shipping' => $request->boolean('minimum_order_include_shipping'),
         ]);
 
         // Redirect to the settings page with a success message

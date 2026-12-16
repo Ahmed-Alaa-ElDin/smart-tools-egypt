@@ -29,6 +29,12 @@ class Setting extends Model
         'tiktok_page_name',
         'whatsapp_group_invitation_code',
         'allow_to_open_package_price',
+        'minimum_order_amount',
+        'minimum_order_include_shipping',
+    ];
+
+    protected $casts = [
+        'minimum_order_include_shipping' => 'boolean',
     ];
 
     public $translatable = [

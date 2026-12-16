@@ -1,6 +1,9 @@
 <?php
 
 return [
+    "Minimum order amount (EGP)" => "Minimum order amount (EGP)",
+    "Set the amount to 0 to disable the minimum." => "Set the amount to 0 to disable the minimum.",
+    "Include shipping fees in the minimum order amount" => "Include shipping fees in the minimum order amount",
     "Dashboard"                                                             =>      "Dashboard",
     "Homepage Control"                                                      =>      "Homepage Control",
     "Here you can manage homepage's sections"                               =>      "Here you can manage homepage's sections",
@@ -218,4 +221,19 @@ return [
     "Publish"                                                               =>      "Publish",
     "Publish"                                                               =>      "Publish",
     "Publish"                                                               =>      "Publish",
+    "Orders, Shipping & Returns"                                            =>      "Orders, Shipping & Returns",
+    "Pagination Description"                                                =>      "Control how many items are displayed per page across admin and storefront.",
+    "Points Description"                                                    =>      "Configure loyalty point conversion value and expiration window.",
+    "Orders Policies Description"                                           =>      "Manage return period, package inspection fee, and minimum order rules.",
+    "Special Offers Description"                                            =>      "Customize bilingual titles and eligibility thresholds for automated offers.",
+    "Contact Information Description"                                       =>      "Manage WhatsApp support and official social media handles.",
+    "Unit Items"                                                            =>      "items",
+    "Unit Days"                                                             =>      "days",
+    "Unit EGP"                                                              =>      "EGP",
+    "Unit Pcs"                                                              =>      "pcs",
+    "Arabic"                                                                =>      "AR",
+    "English"                                                               =>      "EN",
+    "Please review the highlighted fields below"                            =>      "Please review the highlighted fields below and fix any validation errors.",
+    "Review your changes before saving"                                     =>      "Make sure to review your changes before saving.",
+    "Minimum Order Shipping Hint"                                           =>      "When enabled, delivery fees count toward reaching the minimum order amount.",
 ];

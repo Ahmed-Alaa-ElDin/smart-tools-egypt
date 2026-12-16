@@ -1,6 +1,9 @@
 <?php
 
 return [
+    "Minimum order amount (EGP)" => "الحد الأدنى لقيمة الطلب (جنيه مصري)",
+    "Set the amount to 0 to disable the minimum." => "اضبط المبلغ على 0 لإلغاء الحد الأدنى للطلب.",
+    "Include shipping fees in the minimum order amount" => "احتساب رسوم الشحن ضمن الحد الأدنى لقيمة الطلب",
     "Dashboard"                                                             =>      "لوحة التحكم",
     "Homepage Control"                                                      =>      "التحكم بالصفحة الرئيسية",
     "Here you can manage homepage's sections"                               =>      "من خلال هذه الصفحة يمكنك التحكم بأقسام الصفحة الرئيسية للموقع",
@@ -202,4 +205,19 @@ return [
     "Settings updated successfully"                                         =>      "تم تحديث الإعدادات بنجاح",
     "Whatsapp Group Invitation Code"                                        =>      "كود دعوة المجموعة في الواتساب",
     "Allow To Open Package Price"                                           =>      "السعر للسماح بفتح الأوردر",
+    "Orders, Shipping & Returns"                                            =>      "الطلبات والشحن والاسترجاع",
+    "Pagination Description"                                                =>      "التحكم في عدد العناصر المعروضة في كل صفحة بلوحة التحكم والمتجر.",
+    "Points Description"                                                    =>      "ضبط قيمة تحويل نقاط الولاء ومدة صلاحيتها.",
+    "Orders Policies Description"                                           =>      "إدارة مدة الاسترجاع ورسوم فتح الشحنة والحد الأدنى للطلب.",
+    "Special Offers Description"                                            =>      "تخصيص عناوين العروض التلقائية بالعربية والإنجليزية وشروطها.",
+    "Contact Information Description"                                       =>      "إدارة أرقام الواتساب وحسابات التواصل الاجتماعي الرسمية.",
+    "Unit Items"                                                            =>      "عنصر",
+    "Unit Days"                                                             =>      "يوم",
+    "Unit EGP"                                                              =>      "ج.م",
+    "Unit Pcs"                                                              =>      "قطعة",
+    "Arabic"                                                                =>      "عربي",
+    "English"                                                               =>      "EN",
+    "Please review the highlighted fields below"                            =>      "يرجى مراجعة الحقول المحددة أدناه وتصحيح أخطاء الإدخال.",
+    "Review your changes before saving"                                     =>      "تأكد من مراجعة التعديلات قبل الحفظ.",
+    "Minimum Order Shipping Hint"                                           =>      "عند التفعيل، يتم احتساب رسوم الشحن ضمن الحد الأدنى لقيمة الطلب.",
 ];

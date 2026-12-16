@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use App\Models\Order;
 use App\Models\Coupon;
 use App\Models\Address;
+use App\Models\Offer;
 use App\Models\Zone;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
@@ -14,28 +15,30 @@ use App\Facades\MetaPixel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Gloudemans\Shoppingcart\Facades\Cart;
-use App\Services\Front\Payments\PaymentService;
-use App\Services\Front\Payments\Gateways\CardGateway;
-use App\Services\Front\Payments\Gateways\InstallmentGateway;
 use App\Services\InventoryService;
 
 class OrderService
 {
     private Collection $products;
     private Collection $collections;
-    private array $couponData = [
+    private const DEFAULT_COUPON_DATA = [
         'coupon_items_points' => 0,
         'coupon_order_points' => 0,
         'coupon_items_discount' => 0,
         'coupon_order_discount' => 0,
+        'free_shipping' => false,
     ];
+    private array $couponData = self::DEFAULT_COUPON_DATA;
 
     // Computed totals
     private float $items_total_base_prices = 0;
     private float $items_total_discounts = 0;
     private float $offers_total_discounts = 0;
     private float $order_discount = 0;
+    private bool $order_offer_free_shipping = false;
+    private float $delivery_charge = 0;
     private float $shipping_fees = 0;
     private int $items_total_points = 0;
     private int $offers_total_points = 0;
@@ -55,22 +58,15 @@ class OrderService
         DB::beginTransaction();
 
         try {
-            // Process cart items and calculate totals
-            $this->processCartItems();
+            $bestZoneId = $this->calculateCheckoutTotals(
+                $data['address_id'],
+                $data['coupon_id'] ?? null,
+                $data['allow_opening'] ?? false
+            );
 
-            // Calculate best zone for shipping
-            $bestZoneId = $this->calculateBestZone($data['address_id']);
-
-            // Apply coupon if provided
-            if (!empty($data['coupon_id'])) {
-                $this->applyCoupon($data['coupon_id'], $bestZoneId);
+            if ($warning = $this->minimumOrderWarningForTotals()) {
+                throw ValidationException::withMessages(['minimum_order' => $warning]);
             }
-
-            // Calculate totals
-            $this->calculateTotals($data);
-
-            // Calculate shipping fees
-            $this->calculateShippingFees($bestZoneId, $data['allow_opening'] ?? false);
 
             // Validate balance and points
             $balance = $this->validateBalance($data['balance_to_use'] ?? 0);
@@ -139,6 +135,59 @@ class OrderService
         }
     }
 
+    public function minimumOrderWarning(?int $addressId, ?int $couponId): ?string
+    {
+        if (config('settings.minimum_order_amount', 0) <= 0) {
+            return null;
+        }
+
+        $this->calculateCheckoutTotals($addressId, $couponId);
+
+        return $this->minimumOrderWarningForTotals();
+    }
+
+    private function calculateCheckoutTotals(?int $addressId, ?int $couponId, bool $allowOpening = false): ?int
+    {
+        $this->processCartItems();
+        $zones = $this->shippingZones($addressId);
+
+        $this->couponData = self::DEFAULT_COUPON_DATA;
+        if ($couponId) {
+            $this->applyCoupon($couponId, $zones->pluck('id'));
+        }
+
+        $this->calculateTotals();
+        $shippingRates = $this->shippingRates($zones);
+        $bestZoneId = $shippingRates->keys()->first();
+        $freeShipping = $this->hasFreeShipping();
+        $this->delivery_charge = $freeShipping ? 0 : ($shippingRates->first() ?? 0);
+        $this->shipping_fees = $this->delivery_charge;
+
+        if ($allowOpening && $bestZoneId && !$freeShipping) {
+            $this->shipping_fees += config('settings.allow_to_open_package_price', 0);
+        }
+
+        return $bestZoneId;
+    }
+
+    private function minimumOrderWarningForTotals(): ?string
+    {
+        $minimum = (float) config('settings.minimum_order_amount', 0);
+        $eligibleAmount = $this->total_after_coupon_discount;
+
+        if (config('settings.minimum_order_include_shipping', false)) {
+            $eligibleAmount += $this->delivery_charge;
+        }
+
+        $shortfall = round($minimum - round($eligibleAmount, 2), 2);
+
+        return $shortfall > 0
+            ? __('front/homePage.Add :amount EGP more in items to place your order', [
+                'amount' => number_format($shortfall, 2),
+            ])
+            : null;
+    }
+
     /**
      * Process cart items and fetch product/collection data.
      */
@@ -162,7 +211,7 @@ class OrderService
     /**
      * Apply coupon to products and collections.
      */
-    private function applyCoupon(int $couponId, ?int $bestZoneId = null): void
+    private function applyCoupon(int $couponId, Collection $zoneIds): void
     {
         try {
             $coupon = Coupon::with('zones')->find($couponId);
@@ -178,7 +227,7 @@ class OrderService
                 return;
             }
 
-            if ($coupon->zones->isNotEmpty() && $bestZoneId && !$coupon->zones->contains('id', $bestZoneId)) {
+            if ($coupon->zones->isNotEmpty() && $coupon->zones->pluck('id')->intersect($zoneIds)->isEmpty()) {
                 return;
             }
 
@@ -201,9 +250,9 @@ class OrderService
     /**
      * Calculate all totals from cart and items.
      */
-    private function calculateTotals(array $data): void
+    private function calculateTotals(): void
     {
-        $allItems = $this->products->merge($this->collections);
+        $allItems = $this->products->toBase()->concat($this->collections);
 
         // Base prices and discounts
         $this->items_total_base_prices = $allItems->sum(fn($item) => $item->base_price * $item->qty);
@@ -218,7 +267,9 @@ class OrderService
         $this->order_points = (int) $allItems->sum(fn($item) => ($item->order_points ?? 0) * $item->qty);
 
         // Order discount from global order offer
-        $orderOffer = \App\Models\Offer::orderOffers()->first();
+        $orderOffer = Offer::orderOffers()->first();
+        $this->order_offer_free_shipping = (bool) ($orderOffer->free_shipping ?? false);
+        $this->order_discount = 0;
         $totalAfterOffers = $allItems->sum(fn($item) => ($item->best_price ?? $item->final_price) * $item->qty);
 
         if ($orderOffer) {
@@ -230,8 +281,6 @@ class OrderService
             elseif ($orderOffer->type == 1) {
                 $this->order_discount = $totalAfterOffers - $orderOffer->value > 0 ? $orderOffer->value : $totalAfterOffers;
             }
-        } else {
-            $this->order_discount = 0;
         }
         $totalAfterOrderDiscount = $totalAfterOffers - $this->order_discount;
 
@@ -246,84 +295,40 @@ class OrderService
     }
 
     /**
-     * Calculate the best shipping zone for the given address.
+     * Find the active shipping zones that serve the delivery address.
      */
-    private function calculateBestZone(int $addressId): ?int
+    private function shippingZones(?int $addressId): Collection
     {
-        $address = Address::with(['city'])->find($addressId);
+        $cityId = $addressId ? Address::whereKey($addressId)->value('city_id') : null;
 
-        if (!$address) {
-            return null;
+        if (!$cityId) {
+            return collect();
         }
 
-        $zones = Zone::with(['destinations'])
+        return Zone::query()
             ->where('is_active', 1)
-            ->whereHas('destinations', fn($q) => $q->where('city_id', $address->city_id))
+            ->whereHas('destinations', fn($q) => $q->where('city_id', $cityId))
             ->whereHas('delivery', fn($q) => $q->where('is_active', 1))
             ->get();
-
-        if ($zones->isEmpty()) {
-            return null;
-        }
-
-        $weight = $this->products->sum(fn($p) => ($p->shipping_weight ?? $p->weight ?? 0) * $p->qty)
-            + $this->collections->sum(fn($c) => ($c->shipping_weight ?? $c->weight ?? 0) * $c->qty);
-
-        $prices = $zones->map(function ($zone) use ($weight) {
-            if ($weight < $zone->min_weight) {
-                $charge = $zone->min_charge;
-            } else {
-                $excess_weight = ceil($weight) - $zone->min_weight;
-                $charge = $zone->min_charge + ($excess_weight * $zone->kg_charge);
-            }
-            return ['zone_id' => $zone->id, 'charge' => $charge];
-        });
-
-        $minCharge = $prices->min('charge');
-        return $prices->where('charge', $minCharge)->first()['zone_id'] ?? null;
     }
 
-    /**
-     * Calculate shipping fees based on zone.
-     */
-    private function calculateShippingFees(?int $zoneId, bool $allowOpening): void
+    private function shippingRates(Collection $zones): Collection
     {
-        // Check if coupon provides free shipping
-        if (!empty($this->couponData['free_shipping']) && $this->couponData['free_shipping']) {
-            $this->shipping_fees = 0;
-            return;
-        }
-
-        // Check if the at least one item has a free shipping offer
-        if ($this->products->contains('free_shipping', 1) || $this->collections->contains('free_shipping', 1)) {
-            $this->shipping_fees = 0;
-            return;
-        }
-
-        if (!$zoneId) {
-            $this->shipping_fees = 0;
-            return;
-        }
-
-        $zone = Zone::find($zoneId);
-        if (!$zone) {
-            $this->shipping_fees = 0;
-            return;
-        }
-
         $weight = $this->products->sum(fn($p) => ($p->shipping_weight ?? $p->weight ?? 0) * $p->qty)
             + $this->collections->sum(fn($c) => ($c->shipping_weight ?? $c->weight ?? 0) * $c->qty);
 
-        $allowOpeningFees = $allowOpening ? config('settings.allow_to_open_package_price', 0) : 0;
+        return $zones->mapWithKeys(function (Zone $zone) use ($weight) {
+            $excessWeight = $weight < $zone->min_weight ? 0 : ceil($weight) - $zone->min_weight;
 
-        if ($weight < $zone->min_weight) {
-            $this->shipping_fees = $zone->min_charge;
-        } else {
-            $excess_weight = ceil($weight) - $zone->min_weight;
-            $this->shipping_fees = $zone->min_charge + ($excess_weight * $zone->kg_charge);
-        }
+            return [$zone->id => $zone->min_charge + $excessWeight * $zone->kg_charge];
+        })->sort();
+    }
 
-        $this->shipping_fees += $allowOpeningFees;
+    private function hasFreeShipping(): bool
+    {
+        return $this->order_offer_free_shipping || !empty($this->couponData['free_shipping'])
+            || $this->products->contains('free_shipping', 1) || $this->collections->contains('free_shipping', 1)
+            || $this->products->contains('offer_free_shipping', true) || $this->collections->contains('offer_free_shipping', true);
     }
 
     /**
@@ -520,7 +525,7 @@ class OrderService
      */
     private function syncOrderItems(Order $order): void
     {
-        $items = $this->products->merge($this->collections);
+        $items = $this->products->toBase()->concat($this->collections);
 
         $finalProducts = [];
         $finalCollections = [];
